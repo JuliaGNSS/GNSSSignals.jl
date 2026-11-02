@@ -15,13 +15,39 @@ const SUITE = BenchmarkGroup()
 # `gen_code!` fills `Int8`.
 _buf(n) = zeros(Int8, n)
 
+# The base of a 5.0 PR is 4.x, which spells the Galileo E1 and GPS L1C-P replicas differently:
+# one type per replica, `GalileoE1B()` the CBOC one, `GalileoE1B_BOC11()` the BOC(1,1) one and
+# `GPSL1C_P()` TMBOC, with no BOC(1,1) L1C-P. 5.0 chooses the modulation per instance. The rows
+# below are built the way the running revision spells them, under the same labels; a row the
+# revision has no replica for (`nothing`) is left out.
+const _REPLICAS = if isdefined(GNSSSignals, :GalileoE1B_BOC11)
+    Dict{String,Any}(
+        "GalileoE1B(CBOC)" => () -> GalileoE1B(),
+        "GalileoE1B" => () -> GNSSSignals.GalileoE1B_BOC11(),
+        "GalileoE1C(CBOC)" => () -> GalileoE1C(),
+        "GalileoE1C" => () -> GNSSSignals.GalileoE1C_BOC11(),
+        "GPSL1C_P(TMBOC)" => () -> GPSL1C_P(),
+        "GPSL1C_P" => nothing,
+    )
+else
+    Dict{String,Any}(
+        "GalileoE1B(CBOC)" => () -> GalileoE1B(GNSSSignals.CBOC),
+        "GalileoE1B" => GalileoE1B,
+        "GalileoE1C(CBOC)" => () -> GalileoE1C(GNSSSignals.CBOC),
+        "GalileoE1C" => GalileoE1C,
+        "GPSL1C_P(TMBOC)" => () -> GPSL1C_P(GNSSSignals.TMBOC),
+        "GPSL1C_P" => GPSL1C_P,
+    )
+end
+_replica_case(name, sampling_freq) = (name, _REPLICAS[name], sampling_freq)
+
 # ─────────────────────────────────────────────────────────────────────────────
 # 2000 sample code generation — fixed 2000-sample spot-check at a couple of representative rates. A
-# small, stable sanity row for the plain (GPSL1/GPSL5) and CBOC (GalileoE1B) generators; full
+# small, stable sanity row for the plain (GPSL1/GPSL5) and CBOC (GalileoE1B(CBOC)) generators; full
 # per-signal coverage lives in "1 ms code generation" below.
 # ─────────────────────────────────────────────────────────────────────────────
 for (name, signal, fs) in (("GPSL1", GPSL1CA(), 2e6Hz), ("GPSL5", GPSL5I(), 20e6Hz),
-                           ("GalileoE1B", GalileoE1B(), 15e6Hz))
+                           ("GalileoE1B(CBOC)", _REPLICAS["GalileoE1B(CBOC)"](), 15e6Hz))
     out = _buf(2000)
     SUITE["2000 sample code generation"]["$name @ $(_mhz(fs))"] = @benchmarkable gen_code!(
         $out, $signal, $1, $fs,
@@ -35,9 +61,9 @@ end
 # signal/modulation rather than a different fs; each row carries its fs in the label. fs clears the
 # LUT's fs ≥ code_frequency·P requirement with headroom:
 #   1.023 MHz  P=1  BPSK         →  5 MHz   GPSL1CA
-#   1.023 MHz  P=2  BOC(1,1)    →  5 MHz   GPSL1C_D, GalileoE1B_BOC11, GalileoE1C_BOC11,
+#   1.023 MHz  P=2  BOC(1,1)    →  5 MHz   GPSL1C_D, GPSL1C_P, GalileoE1B, GalileoE1C,
 #                                          BeiDouB1C_D, BeiDouB1C_P
-#   1.023 MHz  P=12 CBOC/TMBOC  → 15 MHz   GPSL1C_P, GalileoE1B, GalileoE1C
+#   1.023 MHz  P=12 CBOC/TMBOC  → 15 MHz   GPSL1C_P(TMBOC), GalileoE1B(CBOC), GalileoE1C(CBOC)
 #   0.5115 MHz P=1  BPSK (L2C)   →  2.5 MHz GPSL2CM, GPSL2CL
 #   2.046 MHz  P=1  BPSK         → 10 MHz   BeiDouB1I
 #   5.115 MHz  P=1  BPSK         → 20 MHz   GalileoE5aQP, GalileoE6B, GalileoE6C
@@ -45,19 +71,23 @@ end
 #                                          GalileoE5bI, GalileoE5bQ, BeiDouB3I, BeiDouB2bI,
 #                                          BeiDouB2aI, BeiDouB2aQ
 # ─────────────────────────────────────────────────────────────────────────────
+# Each case is (name, constructor, fs); `_case` names a default replica after its type.
+_case(S, fs) = (String(nameof(S)), S, fs)
 const _MS_CASES = (
-    (GPSL1CA, 5e6Hz), (GPSL1C_D, 5e6Hz), (GPSL1C_P, 15e6Hz),
-    (GPSL2CM, 2.5e6Hz), (GPSL2CL, 2.5e6Hz), (GPSL5I, 40e6Hz), (GPSL5Q, 40e6Hz),
-    (GalileoE1B, 15e6Hz), (GalileoE1B_BOC11, 5e6Hz),
-    (GalileoE1C, 15e6Hz), (GalileoE1C_BOC11, 5e6Hz),
-    (GalileoE5aI, 40e6Hz), (GalileoE5aQ, 40e6Hz), (GalileoE5aQP, 20e6Hz),
-    (GalileoE5bI, 40e6Hz), (GalileoE5bQ, 40e6Hz), (GalileoE6B, 20e6Hz), (GalileoE6C, 20e6Hz),
-    (BeiDouB1I, 10e6Hz), (BeiDouB3I, 40e6Hz), (BeiDouB2bI, 40e6Hz),
-    (BeiDouB2aI, 40e6Hz), (BeiDouB2aQ, 40e6Hz), (BeiDouB1C_D, 5e6Hz), (BeiDouB1C_P, 5e6Hz),
+    _case(GPSL1CA, 5e6Hz), _case(GPSL1C_D, 5e6Hz), _replica_case("GPSL1C_P", 5e6Hz),
+    _replica_case("GPSL1C_P(TMBOC)", 15e6Hz),
+    _case(GPSL2CM, 2.5e6Hz), _case(GPSL2CL, 2.5e6Hz), _case(GPSL5I, 40e6Hz), _case(GPSL5Q, 40e6Hz),
+    _replica_case("GalileoE1B(CBOC)", 15e6Hz), _replica_case("GalileoE1B", 5e6Hz),
+    _replica_case("GalileoE1C(CBOC)", 15e6Hz), _replica_case("GalileoE1C", 5e6Hz),
+    _case(GalileoE5aI, 40e6Hz), _case(GalileoE5aQ, 40e6Hz), _case(GalileoE5aQP, 20e6Hz),
+    _case(GalileoE5bI, 40e6Hz), _case(GalileoE5bQ, 40e6Hz), _case(GalileoE6B, 20e6Hz),
+    _case(GalileoE6C, 20e6Hz), _case(BeiDouB1I, 10e6Hz), _case(BeiDouB3I, 40e6Hz),
+    _case(BeiDouB2bI, 40e6Hz), _case(BeiDouB2aI, 40e6Hz), _case(BeiDouB2aQ, 40e6Hz),
+    _case(BeiDouB1C_D, 5e6Hz), _case(BeiDouB1C_P, 5e6Hz),
 )
-for (S, fs) in _MS_CASES
-    name = String(nameof(S))
-    signal = S()
+for (name, make, fs) in _MS_CASES
+    make === nothing && continue
+    signal = make()
     N = round(Int, ustrip_hz(fs) * 1e-3)
     out = _buf(N)
     SUITE["1 ms code generation"]["$name @ $(_mhz(fs))"] = @benchmarkable gen_code!(
