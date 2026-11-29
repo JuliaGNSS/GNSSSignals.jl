@@ -6,7 +6,7 @@ name: Benchmarks
 # (it captures the least-disturbed sample), so it doesn't manufacture phantom regressions
 # when the head build lands on a busier runner window.
 #
-# Runs on both x86 (Ubuntu) and ARM (Apple Silicon, macos-14) so the NEON code path gets
+# Runs on both x86 (Ubuntu) and ARM (Apple Silicon, macos-15) so the NEON code path gets
 # benchmarked on real Apple-Silicon hardware, not just the x86 AVX2/AVX-512 paths.
 #
 # No `branches:` filter, so this runs for PRs targeting *any* base branch (e.g. stacked PRs
@@ -35,12 +35,12 @@ permissions:
 
 jobs:
   benchmark:
-    # Run on both x86 (Ubuntu) and ARM (Apple Silicon: macos-14+ are M-series).
+    # Run on both x86 (Ubuntu) and ARM (Apple Silicon: macos-15 is M-series).
     # fail-fast: false so a flake on one platform doesn't cancel the other's results.
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, macos-14]
+        runner: [ubuntu-latest, macos-15]
     runs-on: ${{ matrix.runner }}
     steps:
       # Base (trusted) checkout — provides .github/scripts/min_table.jl. The PR's own
