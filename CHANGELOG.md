@@ -1,5 +1,108 @@
 # Changelog
 
+# [5.0.0](https://github.com/JuliaGNSS/GNSSSignals.jl/compare/v4.1.3...v5.0.0) (2026-11-29)
+
+
+* build!: require Julia 1.10 ([28c1a8f](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/28c1a8f9ae06dbd85676b4cd6bbf0b1c3d87902e))
+* feat!: choose the Galileo E1 and GPS L1C-P replica modulation per instance ([20a725a](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/20a725a6a433d348f1a73f8f791d346ae3cbeee9))
+* feat!: date the time systems' weeks on a TAI epoch type of their own ([3d0816b](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/3d0816b562e142c3458c5e7a7a571364399e41bf)), closes [hi#precision](https://github.com/hi/issues/precision) [#157](https://github.com/JuliaGNSS/GNSSSignals.jl/issues/157)
+* perf!: retain primary code chips as Int8 ([7a3401d](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/7a3401dd39546c83ddf6c295fa778c702fb3795b))
+* refactor!: export only the names a caller writes, drop generator leftovers ([27254e0](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/27254e059d9b3237491c8d8de609e49e4268aa9f))
+* refactor!: give the carrier phase offset in cycles ([5140713](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/5140713f837648dc44d170638317125c67f50602))
+* refactor!: name BPSK directly and separate spectrum calculations ([b283c25](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/b283c253aec6e6d1cd3f0eacf014bf8beb634464))
+* refactor!: name the code's rates and the B3 band as the ICDs do ([2cc02c0](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/2cc02c0d8ea13721955565cf7f4b7109524d2dc0))
+* refactor!: state the TAI offset in plain seconds, and stop exporting it ([bba30e0](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/bba30e0819745f301916dd4272290b91cf8139bb))
+
+
+### Bug Fixes
+
+* shift the cosine BOC subcarrier by a quarter subcarrier period ([1b69d5e](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/1b69d5efaad66dc5700b968b957c1dd0f185f246))
+
+
+### Features
+
+* report bit rates, code periods per bit and PRNs per satellite ([cb292bc](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/cb292bc41d70b449f020d57d0e50d12c308f41ce))
+* support BOC(m, n) for any chip rate multiplier n ([4060a73](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/4060a73dc2b3fe72b63e74cfabb78422725a204d))
+
+
+### BREAKING CHANGES
+
+* get_tai_offset returns plain Int seconds (19 for GPST and
+GST, 33 for BDT) in place of Unitful seconds, and is no longer exported:
+write GNSSSignals.get_tai_offset, and multiply by u"s" where a Unitful
+quantity is wanted.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* GalileoE1B(), GalileoE1C() and GPSL1C_P() now generate
+BOC(1,1) replicas. Construct GalileoE1B(CBOC), GalileoE1C(CBOC) or
+GPSL1C_P(TMBOC) for the full modulation. GalileoE1B_BOC11 and
+GalileoE1C_BOC11 are removed: use GalileoE1B() and GalileoE1C(). The
+signal types carry the modulation as an extra type parameter, so code
+naming e.g. GalileoE1B{Matrix{Int8}} must add it. get_code on the default
+Galileo E1 replicas returns Int instead of Float32.
+
+Co-Authored-By: OpenAI Codex <noreply@openai.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* built-in primary code matrices returned by get_codes now
+have Int8 elements instead of Int16: widen them, e.g. Int.(codes), before
+integer correlation. get_code, get_code_unsafe and get_code_type use Int
+for BPSK and BOC replicas instead of Int16. Full CBOC scalar values remain
+Float32, and gen_code! still fills Int8.
+
+Co-Authored-By: OpenAI Codex <noreply@openai.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* import GNSSSignals.BPSK instead of GNSSSignals.LOC when
+constructing or dispatching on the no-subcarrier modulation.
+
+Co-Authored-By: OpenAI Codex <noreply@openai.com>
+* get_carrier_phase_offset returns cycles instead of
+radians, and the change is silent: values differ by a factor of 2π.
+Rotate with `cispi(2 * offset)` instead of `cis(offset)`, or multiply
+by 2π where radians are needed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* the rate accessors are renamed, without deprecated aliases:
+get_data_frequency is get_bit_rate, get_code_frequency is get_chip_rate and
+get_code_center_frequency_ratio is get_chip_rate_to_center_frequency_ratio.
+Packages that add methods to get_data_frequency, as GNSSDecoder does for its
+decoder states, must add them to get_bit_rate instead.
+* the band type B3I is renamed B3, and get_band_id and
+get_band_name of it, and of BeiDouB3I, are :B3 and "B3" in place of :B3I and
+"B3I". The signal type BeiDouB3I keeps its name.
+
+Co-Authored-By: OpenAI Codex <noreply@openai.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* get_system_start_time, get_tai_system_start_time and
+get_epoch_offset are removed. get_system_start_time(system) has no
+replacement in UTC; DateTime(get_week_start_epoch(system, 0)) gives the same
+instant's TAI label, which is the UTC one plus get_tai_offset(system) for GPST
+and BDT, and plus 32 s for GST. Replace get_tai_system_start_time(system) with
+DateTime(get_week_start_epoch(system, 0)), or keep the TAITime itself, and
+get_epoch_offset(from, to) with
+get_week_start_epoch(from, 0) - get_week_start_epoch(to, 0), in plain seconds.
+To convert a whole (week, time of week) between systems, date it with
+get_week_start_epoch(from, week) + time_of_week and read it back with
+get_week and get_time_of_week on the other system.
+
+Co-Authored-By: OpenAI Codex <noreply@openai.com>
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* min_bits_for_code_length is removed; it was
+ndigits(get_code_length(signal) * get_secondary_code_length(signal); base = 2).
+* SecondaryCode, NoSecondaryCode, SharedSecondaryCode,
+PerPRNSecondaryCode, code_engine, code_state, code_lookup, code_advance,
+code_width, get_code_unsafe and get_code_type are no longer exported. They
+are unchanged and documented; write GNSSSignals.code_engine etc., or import
+them with `using GNSSSignals: code_engine, …`. read_in_codes is no longer
+part of the documented API.
+* secondary_value is renamed get_secondary_code_chip and
+exported: replace GNSSSignals.secondary_value(code, prn, index) with
+get_secondary_code_chip(code, prn, index).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* GNSSSignals requires Julia 1.10 or later.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
 ## [4.1.3](https://github.com/JuliaGNSS/GNSSSignals.jl/compare/v4.1.2...v4.1.3) (2026-10-24)
 
 
