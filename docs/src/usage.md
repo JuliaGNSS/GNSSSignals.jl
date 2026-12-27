@@ -55,14 +55,36 @@ sampling_freq = 4MHz
 sampled_code = gen_code(4000, gpsl1ca, prn, sampling_freq, get_chip_rate(gpsl1ca), start_phase)
 ```
 
+### Samples on Sub-Chip Boundaries
+
+Even a tiny phase error can change the sign of a sample exactly at a transition.
+For `GPSL1C_P(TMBOC)` the lookup table has 12 sub-chips per chip. At 36 samples per
+chip, the step of 1/3 sub-chip rounds down on the `2^-30` grid. Starting at phase
+zero, the fourth sample falls just short of the first boundary. A sign change there
+appears one sample late. At 24 samples per chip, the step of 1/2 is exact.
+
+For a bit-exact reference over one primary period at zero phase and an integer
+number `q` of samples per chip, sample the 12 sub-chips once and index them with
+integer arithmetic. A sample on a boundary then takes the new sub-chip's sign.
+
+```julia
+using GNSSSignals
+
+pilot = GPSL1C_P(TMBOC)
+q = 36
+n = get_code_length(pilot)
+subchips = gen_code(12 * n, pilot, 1, 12 * get_chip_rate(pilot))
+reference = [subchips[1 + fld(12 * k, q)] for k in 0:(q * n - 1)]
+```
+
 ### Long Constant-Rate Fills (Rate Quantization)
 
 The resampler's fixed-point DDA quantizes the chips-per-sample rate to a `2^-30` sub-chip
 grid, so within a single constant-rate fill the code phase drifts from the exact requested
 rate by at most `N · 2^-31` sub-chips over `N` samples.
 
-**Closed-loop tracking is unaffected**: integrations are short (the bound is ≈ 1e-4 chips
-for a 200k-sample epoch), and the phase is re-anchored to the exact float `start_phase` on
+**Closed-loop tracking** uses short integrations (the bound is ≈ 1e-4 sub-chips
+for a 200k-sample epoch). The phase is re-anchored to the exact float `start_phase` on
 every `gen_code!` call and every `GNSSSignals.code_engine` rebuild (e.g. each Doppler update).
 
 For **open-loop, second-scale constant-rate fills** (simulation, snapshot processing) the
