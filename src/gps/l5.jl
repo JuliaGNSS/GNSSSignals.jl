@@ -75,43 +75,60 @@ function shift_register(register, indices)
     (register & 1), (register >> 1) + 2^12 * update
 end
 
+const L5_CODE_LENGTH = 10230
+# The output is the low bit. Stage i occupies bit 13 - i.
+const L5_XA_TAPS = sum(i -> 1 << (13 - i), (9, 10, 12, 13))
+const L5_XB_TAPS = sum(i -> 1 << (13 - i), (1, 3, 4, 6, 7, 8, 12, 13))
+
+@inline function _l5_step(reg, taps)
+    feedback = count_ones(reg & taps) & 1
+    (reg >> 1) | (feedback << 12)
+end
+
+function _gen_l5_code!(code, initial_xb_code_states)
+    length(initial_xb_code_states) == 13 ||
+        throw(DimensionMismatch("expected 13 XB stages"))
+    xa = 8191 # All ones
+    xb = 0
+    for bit in initial_xb_code_states
+        xb = (xb << 1) | bit
+    end
+    for i in eachindex(code)
+        code[i] = 2 * ((xa ⊻ xb) & 1) - 1
+        # Only XA restarts after chip 8190. XB runs through the full code.
+        xa = i == 8190 ? 8191 : _l5_step(xa, L5_XA_TAPS)
+        xb = _l5_step(xb, L5_XB_TAPS)
+    end
+    code
+end
+
 """
 $(SIGNATURES)
 
 Calculate a GPS L5 PRN `satellite_code` for the initial XB register states
 `initial_xb_code_states`.
 
-Used by both [`GPSL5I`](@ref) and [`GPSL5Q`](@ref) (IS-GPS-705J §3.2.1.1), selected by the
-initial-state table passed in (`INITIAL_XB_CODE_STATES_I5` or `INITIAL_XB_CODE_STATES_Q5`).
+Pass one PRN's entry from `INITIAL_XB_CODE_STATES_I5` for [`GPSL5I`](@ref) or
+`INITIAL_XB_CODE_STATES_Q5` for [`GPSL5Q`](@ref) (IS-GPS-705J §3.2.1.1).
 ```julia-repl
 julia> initial_states_PRN_num_1_I = [0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0]
 julia> prn_code_sat_1_I_signal = GNSSSignals.gen_l5_code(initial_states_PRN_num_1_I)
 ```
 """
 function gen_l5_code(initial_xb_code_states)
-    XA = 8191 # all-ones start state: thirteen 1-bits filling the 13-stage XA register
-    XB = initial_xb_code_states' * [4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1]
-    satellite_code = zeros(Int8, 10230)
-    XA_indices = [9, 10, 12, 13]
-    XB_indices = [1, 3, 4, 6, 7, 8, 12, 13]
-    for i = 1:10230
-        output_xa, XA = shift_register(XA, XA_indices)
-        output_xb, XB = shift_register(XB, XB_indices)
-        satellite_code[i] = 2 * (output_xa ⊻ output_xb) - 1
-        if (i == 8190)
-            XA = 8191
-        end
+    _gen_l5_code!(Vector{Int8}(undef, L5_CODE_LENGTH), initial_xb_code_states)
+end
+
+function _read_gpsl5_codes(states)
+    codes = Matrix{Int8}(undef, L5_CODE_LENGTH, length(states))
+    for (prn, initial) in enumerate(states)
+        _gen_l5_code!(view(codes, :, prn), initial)
     end
-    return satellite_code
+    codes
 end
 
-function read_gpsl5i_codes()
-    mapreduce(prn -> gen_l5_code(INITIAL_XB_CODE_STATES_I5[prn]), hcat, 1:37)
-end
-
-function read_gpsl5q_codes()
-    mapreduce(prn -> gen_l5_code(INITIAL_XB_CODE_STATES_Q5[prn]), hcat, 1:37)
-end
+read_gpsl5i_codes() = _read_gpsl5_codes(INITIAL_XB_CODE_STATES_I5)
+read_gpsl5q_codes() = _read_gpsl5_codes(INITIAL_XB_CODE_STATES_Q5)
 
 function GPSL5I()
     codes = read_gpsl5i_codes()
@@ -159,8 +176,8 @@ julia> get_code_length(GPSL5I())
 10230
 ```
 """
-@inline get_code_length(::Type{<:GPSL5I}) = 10230
-@inline get_code_length(::Type{<:GPSL5Q}) = 10230
+@inline get_code_length(::Type{<:GPSL5I}) = L5_CODE_LENGTH
+@inline get_code_length(::Type{<:GPSL5Q}) = L5_CODE_LENGTH
 
 """
 $(SIGNATURES)

@@ -101,7 +101,10 @@ end
     # pinned to the `gps_l5_i_prn1_primary.hex.gz` fixture above, anchoring the reference to ground truth.
     gpsl5i = GPSL5I()
     for prn = 1:37
-        @test get_codes(gpsl5i)[:, prn] == _reference_l5_code(L5I_XB_ADVANCE[prn])
+        reference = _reference_l5_code(L5I_XB_ADVANCE[prn])
+        @test get_codes(gpsl5i)[:, prn] == reference
+        initial = GNSSSignals.INITIAL_XB_CODE_STATES_I5[prn]
+        @test @inferred(GNSSSignals.gen_l5_code(initial)) == reference
     end
 end
 
@@ -150,7 +153,10 @@ end
     # agreement validates the Q5 initial-state table, not just a snapshot.
     gpsl5q = GPSL5Q()
     for prn = 1:37
-        @test get_codes(gpsl5q)[:, prn] == _reference_l5_code(L5Q_XB_ADVANCE[prn])
+        reference = _reference_l5_code(L5Q_XB_ADVANCE[prn])
+        @test get_codes(gpsl5q)[:, prn] == reference
+        initial = GNSSSignals.INITIAL_XB_CODE_STATES_Q5[prn]
+        @test @inferred(GNSSSignals.gen_l5_code(initial)) == reference
     end
 end
 
