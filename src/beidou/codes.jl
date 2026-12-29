@@ -20,7 +20,7 @@
 # toward higher-numbered stages (stage_i ← stage_{i-1}) and the feedback
 # (modulo-2 sum of the polynomial-tap stages) enters stage 1. Chips are mapped
 # 0 → -1, 1 → +1 (`2b - 1`), matching the package-wide primary-code convention
-# (see `gen_l5_code`, `read_galileo_e5a_codes`).
+# (see `gen_l5_code!`, `read_galileo_e5_codes`).
 
 # Parse an ICD register-state string (left to right) into a bit vector by stage number.
 _beidou_state(bits::AbstractString) = Int8[c == '1' ? Int8(1) : Int8(0) for c in bits]
