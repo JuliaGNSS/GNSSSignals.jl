@@ -31,7 +31,7 @@ the pilot channel for a 20 ms tiered code. As the pilot component it carries
 no navigation data, so [`get_bit_rate`](@ref) returns 0 Hz.
 
 The Q5 primary code uses the same generator as [`GPSL5I`](@ref) (IS-GPS-705J §3.2.1.1,
-`gen_l5_code`) with its own per-PRN initial XB states (`INITIAL_XB_CODE_STATES_Q5`).
+`gen_l5_code!`) with its own per-PRN initial XB states (`INITIAL_XB_CODE_STATES_Q5`).
 PRNs 1-37 are supported.
 
 # Example
@@ -54,26 +54,7 @@ Each L5 primary code is the modulo-2 sum of two 13-stage shift registers, XA
 and XB, truncated to 10230 chips. XA is common to every PRN (all-ones start,
 short-cycled: reset to all-ones one chip before its natural period); XB
 carries a per-PRN initial state. I5 and Q5 differ only in that initial XB state,
-so `gen_l5_code` serves both, selected by the table passed in. =#
-
-"""
-$(SIGNATURES)
-
-Takes the status of the registers as an Int `register`, and an array of register
-`indices` to calculate and return the register output and the new register value.
-
-```julia-repl
-julia> output, register = GNSSSignals.shift_register(8191, [9, 10, 12, 13])
-(1, 4095)
-```
-"""
-function shift_register(register, indices)
-    update = 0
-    for i in indices
-        update = update ⊻ ((register >> (13 - i)) & 1)
-    end
-    (register & 1), (register >> 1) + 2^12 * update
-end
+so `gen_l5_code!` serves both, selected by the table passed in. =#
 
 const L5_CODE_LENGTH = 10230
 # The output is the low bit. Stage i occupies bit 13 - i.
@@ -85,9 +66,16 @@ const L5_XB_TAPS = sum(i -> 1 << (13 - i), (1, 3, 4, 6, 7, 8, 12, 13))
     (reg >> 1) | (feedback << 12)
 end
 
-function _gen_l5_code!(code, initial_xb_code_states)
-    length(initial_xb_code_states) == 13 ||
-        throw(DimensionMismatch("expected 13 XB stages"))
+"""
+$(SIGNATURES)
+
+Fill `code` with the ±1 chips of one PRN's GPS L5 primary code, from its 13 initial XB
+register stages `initial_xb_code_states`, and return it.
+
+Pass the PRN's entry from `INITIAL_XB_CODE_STATES_I5` for [`GPSL5I`](@ref) or
+`INITIAL_XB_CODE_STATES_Q5` for [`GPSL5Q`](@ref) (IS-GPS-705J §3.2.1.1).
+"""
+function gen_l5_code!(code, initial_xb_code_states)
     xa = 8191 # All ones
     xb = 0
     for bit in initial_xb_code_states
@@ -102,42 +90,22 @@ function _gen_l5_code!(code, initial_xb_code_states)
     code
 end
 
-"""
-$(SIGNATURES)
-
-Calculate a GPS L5 PRN `satellite_code` for the initial XB register states
-`initial_xb_code_states`.
-
-Pass one PRN's entry from `INITIAL_XB_CODE_STATES_I5` for [`GPSL5I`](@ref) or
-`INITIAL_XB_CODE_STATES_Q5` for [`GPSL5Q`](@ref) (IS-GPS-705J §3.2.1.1).
-```julia-repl
-julia> initial_states_PRN_num_1_I = [0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0]
-julia> prn_code_sat_1_I_signal = GNSSSignals.gen_l5_code(initial_states_PRN_num_1_I)
-```
-"""
-function gen_l5_code(initial_xb_code_states)
-    _gen_l5_code!(Vector{Int8}(undef, L5_CODE_LENGTH), initial_xb_code_states)
-end
-
 function _read_gpsl5_codes(states)
     codes = Matrix{Int8}(undef, L5_CODE_LENGTH, length(states))
     for (prn, initial) in enumerate(states)
-        _gen_l5_code!(view(codes, :, prn), initial)
+        gen_l5_code!(view(codes, :, prn), initial)
     end
     codes
 end
 
-read_gpsl5i_codes() = _read_gpsl5_codes(INITIAL_XB_CODE_STATES_I5)
-read_gpsl5q_codes() = _read_gpsl5_codes(INITIAL_XB_CODE_STATES_Q5)
-
 function GPSL5I()
-    codes = read_gpsl5i_codes()
+    codes = _read_gpsl5_codes(INITIAL_XB_CODE_STATES_I5)
     lut = build_signal_lut(get_modulation(GPSL5I), codes, _gpsl5i_secondary_code())
     GPSL5I(codes, lut)
 end
 
 function GPSL5Q()
-    codes = read_gpsl5q_codes()
+    codes = _read_gpsl5_codes(INITIAL_XB_CODE_STATES_Q5)
     lut = build_signal_lut(get_modulation(GPSL5Q), codes, _gpsl5q_secondary_code())
     GPSL5Q(codes, lut)
 end

@@ -1,6 +1,6 @@
 # Independent GPS L5 primary-code reference generator (used for both I5 and Q5).
 #
-# This uses a *different* formulation from the package's `gen_l5_code` (which
+# This uses a *different* formulation from the package's `gen_l5_code!` (which
 # free-runs the XB register from its per-PRN initial state): here the XB
 # sequence is generated once over its full 8191-chip period from the all-ones
 # state, and each PRN selects a starting phase via its IS-GPS-705 "XB code
@@ -22,15 +22,25 @@ const L5Q_XB_ADVANCE = [    # IS-GPS-705 Q5 XB code advance, PRN 1-37
     1591, 1601, 749, 1387, 1661, 3210, 708,
 ]
 
+# Clock a 13-stage register once, feeding back the modulo-2 sum of the stages `indices`.
+# Returns the output chip and the new register value.
+function shift_register(register, indices)
+    update = 0
+    for i in indices
+        update = update ⊻ ((register >> (13 - i)) & 1)
+    end
+    (register & 1), (register >> 1) + 2^12 * update
+end
+
 function _reference_l5_code(advance)
     xa_indices = [9, 10, 12, 13]
     xb_indices = [1, 3, 4, 6, 7, 8, 12, 13]
     # XA sequence, period 8190 (reset to all-ones one chip before its natural
-    # period, exactly as in `gen_l5_code`).
+    # period, exactly as in `gen_l5_code!`).
     xa = Vector{Int}(undef, 10230)
     reg = 8191
     for i = 1:10230
-        out, reg = GNSSSignals.shift_register(reg, xa_indices)
+        out, reg = shift_register(reg, xa_indices)
         xa[i] = out
         i == 8190 && (reg = 8191)
     end
@@ -38,7 +48,7 @@ function _reference_l5_code(advance)
     xbp = Vector{Int}(undef, 8191)
     reg = 8191
     for i = 1:8191
-        out, reg = GNSSSignals.shift_register(reg, xb_indices)
+        out, reg = shift_register(reg, xb_indices)
         xbp[i] = out
     end
     code = Vector{Int8}(undef, 10230)
@@ -46,19 +56,6 @@ function _reference_l5_code(advance)
         code[n+1] = Int8(2 * (xa[n+1] ⊻ xbp[(advance + n) % 8191 + 1]) - 1)
     end
     code
-end
-
-@testset "Shift register" begin
-    registers = 8191
-    for i = 1:8191
-        output_xb, registers =
-            @inferred GNSSSignals.shift_register(registers, [1, 3, 4, 6, 7, 8, 12, 13])
-        results = [2788, 2056, 3322, 2087, 6431]
-        if (i in [266, 804, 1559, 3471, 5343])
-            @test registers in results
-        end
-    end
-    @test registers == 8191
 end
 
 @testset "GPS L5-I" begin
@@ -97,14 +94,11 @@ end
 
 @testset "GPS L5-I primary codes match the IS-GPS-705 reference" begin
     # Cross-check every supported PRN against the independent advance-offset
-    # generator (a different algorithm from `gen_l5_code`). PRN 1 is also
+    # generator (a different algorithm from `gen_l5_code!`). PRN 1 is also
     # pinned to the `gps_l5_i_prn1_primary.hex.gz` fixture above, anchoring the reference to ground truth.
     gpsl5i = GPSL5I()
     for prn = 1:37
-        reference = _reference_l5_code(L5I_XB_ADVANCE[prn])
-        @test get_codes(gpsl5i)[:, prn] == reference
-        initial = GNSSSignals.INITIAL_XB_CODE_STATES_I5[prn]
-        @test @inferred(GNSSSignals.gen_l5_code(initial)) == reference
+        @test get_codes(gpsl5i)[:, prn] == _reference_l5_code(L5I_XB_ADVANCE[prn])
     end
 end
 
@@ -149,14 +143,11 @@ end
 
 @testset "GPS L5-Q primary codes match the IS-GPS-705 reference" begin
     # Cross-check every supported PRN against the independent advance-offset
-    # generator above. This is a different algorithm from `gen_l5_code`, so
+    # generator above. This is a different algorithm from `gen_l5_code!`, so
     # agreement validates the Q5 initial-state table, not just a snapshot.
     gpsl5q = GPSL5Q()
     for prn = 1:37
-        reference = _reference_l5_code(L5Q_XB_ADVANCE[prn])
-        @test get_codes(gpsl5q)[:, prn] == reference
-        initial = GNSSSignals.INITIAL_XB_CODE_STATES_Q5[prn]
-        @test @inferred(GNSSSignals.gen_l5_code(initial)) == reference
+        @test get_codes(gpsl5q)[:, prn] == _reference_l5_code(L5Q_XB_ADVANCE[prn])
     end
 end
 
