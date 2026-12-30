@@ -36,19 +36,21 @@ end
 # G1(X) = X¹³ + X⁴ + X³ + X + 1 ; G2(X) = X¹³ + X¹² + X¹⁰ + X⁹ + X⁷ + X⁶ + X⁵ + X + 1
 const B3I_G1_FEEDBACK = (1, 3, 4, 13)
 const B3I_G2_FEEDBACK = (1, 5, 6, 7, 9, 10, 12, 13)
+const B3I_REGISTER_LENGTH = 13
 const B3I_CODE_LENGTH = 10230
 const B3I_RESET1_AT = 8190
 const B3I_NUM_PRNS = 63
 
 function read_beidou_b3i_codes()
-    init1 = fill(Int8(1), 13)   # G1 all-ones start
+    n = B3I_REGISTER_LENGTH
+    g1_taps = _lfsr_mask(B3I_G1_FEEDBACK, n)
+    g2_taps = _lfsr_mask(B3I_G2_FEEDBACK, n)
+    all_ones = (1 << n) - 1     # G1 start
     codes = Matrix{Int8}(undef, B3I_CODE_LENGTH, B3I_NUM_PRNS)
     for prn = 1:B3I_NUM_PRNS
-        init2 = _beidou_state(B3I_G2_INITIAL_PHASES[prn])
-        codes[:, prn] = _beidou_gold_code(
-            13, B3I_CODE_LENGTH, B3I_G1_FEEDBACK, B3I_G2_FEEDBACK,
-            (13,), (13,), init1, init2, B3I_RESET1_AT,
-        )
+        g2_init = parse(Int, B3I_G2_INITIAL_PHASES[prn]; base = 2)
+        gen_gold_code!(view(codes, :, prn), n, g1_taps, g2_taps, all_ones, g2_init;
+            reset1_at = B3I_RESET1_AT)
     end
     codes
 end

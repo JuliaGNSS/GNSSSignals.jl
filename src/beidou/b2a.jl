@@ -66,6 +66,7 @@ const B2A_DATA_G2_FEEDBACK = (3, 5, 9, 11, 12, 13)
 # Pilot: g1 = 1+x³+x⁶+x⁷+x¹³ ; g2 = 1+x+x⁵+x⁷+x⁸+x¹²+x¹³
 const B2A_PILOT_G1_FEEDBACK = (3, 6, 7, 13)
 const B2A_PILOT_G2_FEEDBACK = (1, 5, 7, 8, 12, 13)
+const B2A_REGISTER_LENGTH = 13
 const B2A_CODE_LENGTH = 10230
 const B2A_RESET1_AT = 8190
 const B2A_NUM_PRNS = 63
@@ -75,13 +76,15 @@ const B2A_SECONDARY_LENGTH = 100
 # Build the 10230 × 63 primary-code matrix for the given feedback polynomials
 # and per-SVID register-2 start values.
 function _read_beidou_b2a_codes(g1_fb, g2_fb, reg2_init)
-    init1 = fill(Int8(1), 13)
+    n = B2A_REGISTER_LENGTH
+    g1_taps = _lfsr_mask(g1_fb, n)
+    g2_taps = _lfsr_mask(g2_fb, n)
+    all_ones = (1 << n) - 1
     codes = Matrix{Int8}(undef, B2A_CODE_LENGTH, B2A_NUM_PRNS)
     for prn = 1:B2A_NUM_PRNS
-        init2 = _beidou_state(reg2_init[prn])
-        codes[:, prn] = _beidou_gold_code(
-            13, B2A_CODE_LENGTH, g1_fb, g2_fb, (13,), (13,), init1, init2, B2A_RESET1_AT,
-        )
+        g2_init = parse(Int, reg2_init[prn]; base = 2)
+        gen_gold_code!(view(codes, :, prn), n, g1_taps, g2_taps, all_ones, g2_init;
+            reset1_at = B2A_RESET1_AT)
     end
     codes
 end

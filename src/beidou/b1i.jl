@@ -37,20 +37,22 @@ end
 # G1(X) = 1 + X + X⁷ + X⁸ + X⁹ + X¹⁰ + X¹¹ ; G2(X) = 1 + X + X² + X³ + X⁴ + X⁵ + X⁸ + X⁹ + X¹¹
 const B1I_G1_FEEDBACK = (1, 7, 8, 9, 10, 11)
 const B1I_G2_FEEDBACK = (1, 2, 3, 4, 5, 8, 9, 11)
-const B1I_INITIAL_PHASE = "01010101010"     # G1 and G2 start state (ICD §4.3)
+const B1I_INITIAL_PHASE = 0b01010101010     # G1 and G2 start state (ICD §4.3)
+const B1I_REGISTER_LENGTH = 11
 const B1I_CODE_LENGTH = 2046
 const B1I_NUM_PRNS = 63
 
 function read_beidou_b1i_codes()
-    init = _beidou_state(B1I_INITIAL_PHASE)
+    n = B1I_REGISTER_LENGTH
+    g1_taps = _lfsr_mask(B1I_G1_FEEDBACK, n)
+    g2_taps = _lfsr_mask(B1I_G2_FEEDBACK, n)
+    init = Int(B1I_INITIAL_PHASE)
     codes = Matrix{Int8}(undef, B1I_CODE_LENGTH, B1I_NUM_PRNS)
     for prn = 1:B1I_NUM_PRNS
         # G1 output is stage 11; G2 output is the modulo-2 sum of the phase-selected
-        # stages. No mid-period reset (reset1_at = 0).
-        codes[:, prn] = _beidou_gold_code(
-            11, B1I_CODE_LENGTH, B1I_G1_FEEDBACK, B1I_G2_FEEDBACK,
-            (11,), B1I_G2_PHASE_SELECT[prn], init, init, 0,
-        )
+        # stages. No mid-period reset.
+        gen_gold_code!(view(codes, :, prn), n, g1_taps, g2_taps, init, init;
+            out2 = _lfsr_mask(B1I_G2_PHASE_SELECT[prn], n))
     end
     codes
 end
