@@ -1,6 +1,6 @@
 # Independent GPS L5 primary-code reference generator (used for both I5 and Q5).
 #
-# This uses a *different* formulation from the package's `gen_l5_code!` (which
+# This uses a *different* formulation from the package's `read_gpsl5_codes` (which
 # free-runs the XB register from its per-PRN initial state): here the XB
 # sequence is generated once over its full 8191-chip period from the all-ones
 # state, and each PRN selects a starting phase via its IS-GPS-705 "XB code
@@ -36,7 +36,7 @@ function _reference_l5_code(advance)
     xa_indices = [9, 10, 12, 13]
     xb_indices = [1, 3, 4, 6, 7, 8, 12, 13]
     # XA sequence, period 8190 (reset to all-ones one chip before its natural
-    # period, exactly as in `gen_l5_code!`).
+    # period, exactly as in `read_gpsl5_codes`).
     xa = Vector{Int}(undef, 10230)
     reg = 8191
     for i = 1:10230
@@ -94,7 +94,7 @@ end
 
 @testset "GPS L5-I primary codes match the IS-GPS-705 reference" begin
     # Cross-check every supported PRN against the independent advance-offset
-    # generator (a different algorithm from `gen_l5_code!`). PRN 1 is also
+    # generator (a different algorithm from `read_gpsl5_codes`). PRN 1 is also
     # pinned to the `gps_l5_i_prn1_primary.hex.gz` fixture above, anchoring the reference to ground truth.
     gpsl5i = GPSL5I()
     for prn = 1:37
@@ -143,7 +143,7 @@ end
 
 @testset "GPS L5-Q primary codes match the IS-GPS-705 reference" begin
     # Cross-check every supported PRN against the independent advance-offset
-    # generator above. This is a different algorithm from `gen_l5_code!`, so
+    # generator above. This is a different algorithm from `read_gpsl5_codes`, so
     # agreement validates the Q5 initial-state table, not just a snapshot.
     gpsl5q = GPSL5Q()
     for prn = 1:37
