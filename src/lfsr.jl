@@ -1,0 +1,49 @@
+# Shift-register generator shared by the primary codes of several signals.
+#
+# The ICDs number the stages of a register 1..n from left to right. On each clock the
+# register shifts toward the higher-numbered stages, and the feedback, the modulo-2 sum of
+# the tapped stages, enters stage 1. Here a register is an integer with stage i in bit
+# n - i: it reads like the ICD's bit string, shifts right, and has stage n as its low bit.
+
+"""
+$(SIGNATURES)
+
+The mask of the given `stages` in a register of `n` stages.
+"""
+function _lfsr_mask(stages, n)
+    mask = 0
+    for stage in stages
+        mask |= 1 << (n - stage)
+    end
+    mask
+end
+
+@inline function _lfsr_step(register, taps, n)
+    feedback = count_ones(register & taps) & 1
+    (register >> 1) | (feedback << (n - 1))
+end
+
+# Not inlined: with the constant arguments of the Galileo E5 codes, the compiler would step
+# both registers in one SIMD vector, which is slower than stepping them apart.
+"""
+$(SIGNATURES)
+
+Fill `code` with the ±1 chips of a Gold code, and return it.
+
+The code is the modulo-2 sum of two registers of `n` stages, with the feedback masks
+`taps1` and `taps2` and the start values `init1` and `init2`. Each register outputs its
+last stage. Chips are mapped `0 -> -1`, `1 -> +1`.
+
+If `reset1_at > 0`, register 1 starts over after chip `reset1_at`. Register 2 always runs
+through the full code.
+"""
+@noinline function gen_gold_code!(code, n, taps1, taps2, init1, init2; reset1_at = 0)
+    register1 = init1
+    register2 = init2
+    for i in eachindex(code)
+        code[i] = 2 * ((register1 ⊻ register2) & 1) - 1
+        register1 = i == reset1_at ? init1 : _lfsr_step(register1, taps1, n)
+        register2 = _lfsr_step(register2, taps2, n)
+    end
+    code
+end

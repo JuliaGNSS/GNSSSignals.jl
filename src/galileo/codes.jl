@@ -4,7 +4,7 @@ The CS100 secondary codes live here because three components draw from one
 table: the E5a-Q pilot (Galileo OS SIS ICD Issue 2.2 §3.5.2, Table 24) and the E6-C
 pilot (E6-B/C Codes Technical Note §2.4, Table 2, which reproduces the ICD's
 CS100_1-50 verbatim) take codes 1-50, and the E5b-Q pilot takes 51-100. So do
-the E5 primary-code LFSR helpers below, shared by E5a and E5b. One table, one
+the E5 primary-code helpers below, shared by E5a and E5b. One table, one
 generator. =#
 
 #= CS100_1 .. CS100_100 as 25-hex-character (100-bit) strings, MSB-first (Galileo
@@ -94,7 +94,7 @@ $(SIGNATURES)
 
 Reverse the low `n` bits of `register` (bit 0 ↔ bit n-1).
 
-The ICD numbers stages and taps MSB-first, whereas `_e5_lfsr_bits` shifts LSB-first;
+The ICD numbers stages and taps MSB-first, whereas `gen_gold_code!` shifts LSB-first;
 this converts a tap mask or start value between the two.
 """
 function _e5_rev_reg(register, n)
@@ -108,41 +108,21 @@ end
 """
 $(SIGNATURES)
 
-Run a length-`n` Fibonacci LFSR for `count` chips and return its output bit
-sequence (`0`/`1`). `register` is the initial state and `tap` the feedback
-mask (both LSB-first). Each step outputs the LSB, then shifts right and feeds
-the parity of `register & tap` into the top stage.
-"""
-function _e5_lfsr_bits(count, register, tap, n)
-    bits = Vector{Int8}(undef, count)
-    mask = (1 << n) - 1
-    for i = 1:count
-        bits[i] = register & 1
-        feedback = count_ones(register & tap) & 1
-        register = ((feedback << (n - 1)) | (register >> 1)) & mask
-    end
-    bits
-end
-
-"""
-$(SIGNATURES)
-
 Build the 10230 × 50 primary-code matrix of one Galileo E5 component from its
 two octal feedback polynomials (`x1_tap`, `x2_tap`, ICD Table 16) and its table
 of per-SVID base-register-2 start values (`x2_init_table`, ICD Tables 17-20).
 
-Base register 1 does not depend on the SVID, so it is generated once. Chips are mapped
-`0 -> -1`, `1 -> +1` (see [`GPSL5I`](@ref)).
+Base register 1 starts all-ones for every SVID. Neither register is reset within the code.
 """
 function read_galileo_e5_codes(x1_tap, x2_tap, x2_init_table)
     n = E5_REGISTER_LENGTH
     all_ones = (1 << n) - 1
-    x1 = _e5_lfsr_bits(E5_CODE_LENGTH, all_ones, _e5_rev_reg(x1_tap >> 1, n), n)
+    x1_tap_lsb = _e5_rev_reg(x1_tap >> 1, n)
     x2_tap_lsb = _e5_rev_reg(x2_tap >> 1, n)
     codes = Matrix{Int8}(undef, E5_CODE_LENGTH, length(x2_init_table))
     for (prn, x2_init) in enumerate(x2_init_table)
-        x2 = _e5_lfsr_bits(E5_CODE_LENGTH, _e5_rev_reg(x2_init, n), x2_tap_lsb, n)
-        @inbounds @views codes[:, prn] .= Int8(2) .* (x1 .⊻ x2) .- Int8(1)
+        gen_gold_code!(view(codes, :, prn), n, x1_tap_lsb, x2_tap_lsb, all_ones,
+            _e5_rev_reg(x2_init, n))
     end
     codes
 end
