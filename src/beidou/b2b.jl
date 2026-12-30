@@ -33,20 +33,22 @@ end
 # g1(x) = 1 + x + x⁹ + x¹⁰ + x¹³ ; g2(x) = 1 + x³ + x⁴ + x⁶ + x⁹ + x¹² + x¹³
 const B2B_G1_FEEDBACK = (1, 9, 10, 13)
 const B2B_G2_FEEDBACK = (3, 4, 6, 9, 12, 13)
+const B2B_REGISTER_LENGTH = 13
 const B2B_CODE_LENGTH = 10230
 const B2B_RESET1_AT = 8190
 const B2B_NUM_PRNS = 63          # BDS PRN space; only 6..58 are defined by the ICD
 
 function read_beidou_b2b_codes()
-    init1 = fill(Int8(1), 13)
+    n = B2B_REGISTER_LENGTH
+    g1_taps = _lfsr_mask(B2B_G1_FEEDBACK, n)
+    g2_taps = _lfsr_mask(B2B_G2_FEEDBACK, n)
+    all_ones = (1 << n) - 1
     # Undefined PRNs (not in the ICD) stay all-zero — an obviously-invalid code.
     codes = zeros(Int8, B2B_CODE_LENGTH, B2B_NUM_PRNS)
     for (prn, init_str) in B2B_REG2_INIT
-        init2 = _beidou_state(init_str)
-        codes[:, prn] = _beidou_gold_code(
-            13, B2B_CODE_LENGTH, B2B_G1_FEEDBACK, B2B_G2_FEEDBACK,
-            (13,), (13,), init1, init2, B2B_RESET1_AT,
-        )
+        g2_init = parse(Int, init_str; base = 2)
+        gen_gold_code!(view(codes, :, prn), n, g1_taps, g2_taps, all_ones, g2_init;
+            reset1_at = B2B_RESET1_AT)
     end
     codes
 end

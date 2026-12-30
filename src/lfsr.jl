@@ -32,16 +32,17 @@ Fill `code` with the ±1 chips of a Gold code, and return it.
 
 The code is the modulo-2 sum of two registers of `n` stages, with the feedback masks
 `taps1` and `taps2` and the start values `init1` and `init2`. Each register outputs its
-last stage. Chips are mapped `0 -> -1`, `1 -> +1`.
+last stage, or register 2 the modulo-2 sum of the stages in the mask `out2`. Chips are
+mapped `0 -> -1`, `1 -> +1`.
 
 If `reset1_at > 0`, register 1 starts over after chip `reset1_at`. Register 2 always runs
 through the full code.
 """
-@noinline function gen_gold_code!(code, n, taps1, taps2, init1, init2; reset1_at = 0)
+@noinline function gen_gold_code!(code, n, taps1, taps2, init1, init2; reset1_at = 0, out2 = 1)
     register1 = init1
     register2 = init2
     for i in eachindex(code)
-        code[i] = 2 * ((register1 ⊻ register2) & 1) - 1
+        code[i] = 2 * ((register1 ⊻ count_ones(register2 & out2)) & 1) - 1
         register1 = i == reset1_at ? init1 : _lfsr_step(register1, taps1, n)
         register2 = _lfsr_step(register2, taps2, n)
     end
