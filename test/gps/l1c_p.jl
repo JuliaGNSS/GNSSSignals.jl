@@ -113,6 +113,20 @@ end
     @test buf_d == ref_d
 
     buf_p = zeros(Int8, n_samples)
-    gen_code!(buf_p, GPSL1C_P(TMBOC), 1, sampling_rate, code_rate, 0.0, 0)
+    pilot = GPSL1C_P(TMBOC)
+    gen_code!(buf_p, pilot, 1, sampling_rate, code_rate, 0.0, 0)
     @test buf_p == ref_p
+
+    # Compare to the fixture at exact rational sample phases, independently of the LUT.
+    # In one period N * 2^-31 is below 0.001 sub-chips. Here the closest non-boundary
+    # sample is at least 1/5 sub-chip away. Only an exact boundary can slip one sample,
+    # and only when the step rounds down (12/20 and 12/36, vs exact 12/24 and up 12/60).
+    @testset "TMBOC at $q samples per chip" for q in (20, 24, 36, 60)
+        sampled = gen_code(q * get_code_length(pilot), pilot, 1, q * code_rate)
+        @test all(eachindex(sampled)) do i
+            j, r = divrem(12 * (i - 1), q)
+            sampled[i] == ref_p[j+1] && return true
+            q in (20, 36) && j > 0 && iszero(r) && sampled[i] == ref_p[j]
+        end
+    end
 end
