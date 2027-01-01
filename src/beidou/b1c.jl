@@ -75,7 +75,7 @@ const B1C_NUM_PRNS = 63
 
 # Build the 10230 × 63 truncated-Weil primary-code matrix for the given per-SVID (w, p) table.
 function _read_beidou_b1c_codes(wp_table)
-    L = _beidou_legendre(B1C_PRIMARY_WEIL_LENGTH)
+    L = _legendre_sequence(B1C_PRIMARY_WEIL_LENGTH)
     codes = Matrix{Int8}(undef, B1C_PRIMARY_LENGTH, B1C_NUM_PRNS)
     for prn = 1:B1C_NUM_PRNS
         w, p = wp_table[prn]
@@ -89,7 +89,7 @@ read_beidou_b1c_p_codes() = _read_beidou_b1c_codes(B1C_PILOT_WEIL_PARAMS)
 
 # Build the 1800 × 63 B1C pilot secondary matrix (truncated length-3607 Weil codes).
 function _build_beidou_b1c_secondary()
-    L = _beidou_legendre(B1C_SECONDARY_WEIL_LENGTH)
+    L = _legendre_sequence(B1C_SECONDARY_WEIL_LENGTH)
     codes = Matrix{Int8}(undef, B1C_SECONDARY_LENGTH, B1C_NUM_PRNS)
     for prn = 1:B1C_NUM_PRNS
         w, p = B1C_PILOT_SECONDARY_WP[prn]
