@@ -113,6 +113,19 @@ end
     @test buf_d == ref_d
 
     buf_p = zeros(Int8, n_samples)
-    gen_code!(buf_p, GPSL1C_P(TMBOC), 1, sampling_rate, code_rate, 0.0, 0)
+    pilot = GPSL1C_P(TMBOC)
+    gen_code!(buf_p, pilot, 1, sampling_rate, code_rate, 0.0, 0)
     @test buf_p == ref_p
+
+    # At q samples per chip, sample k lies at exactly 12k/q sub-chips, so the fixture gives
+    # the whole stream in integer arithmetic. Every sample on a sub-chip boundary must take
+    # the new sub-chip, which a step rounded below 12/q misses (#74): 12/20 and 12/36 have no
+    # exact 2^-30 representation and round down to nearest, 12/60 rounds up, 12/24 is exact.
+    # A start phase of p samples keeps hitting the boundaries.
+    @testset "TMBOC at $q samples per chip, starting $p samples in" for
+        q in (20, 24, 36, 60), p in (0, 1, 5)
+
+        sampled = gen_code(q * get_code_length(pilot) - p, pilot, 1, q * code_rate, code_rate, p / q)
+        @test sampled == [ref_p[fld(12 * (k + p), q)+1] for k in 0:length(sampled)-1]
+    end
 end

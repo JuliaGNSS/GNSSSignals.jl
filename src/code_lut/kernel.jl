@@ -16,7 +16,7 @@
 # `_RemT` is unsigned so the DDA carry `remainder + frac_step` can't go negative. With
 # `_B = 30` the remainder lives in `[0, 2^30)` and a single advance adds `frac_step < 2^30`, so
 # the pre-carry sum stays `< 2^31 < typemax(UInt32)`. `_B = 30` is the largest that keeps that
-# carry in UInt32 (the bound is `B ≤ 31`); it pins the rate-quantization drift to ≤ N·2^-31
+# carry in UInt32 (the bound is `B ≤ 31`); it pins the rate-quantization drift to < N·2^-30
 # chips over an N-sample run. The scalar-tail product `step_num·(N-1)` (step_num < 2^30) stays
 # within Int64 for any realistic N (< 2^33).
 const _IndexT = Int16
@@ -40,11 +40,15 @@ const _LANES64 = Vec{64,Int64}(ntuple(j -> Int64(j - 1), Val(64)))
     :(Vec{$W,Int32}($(Expr(:tuple, (Int32(j - 1) for j in 1:W)...))))
 
 # Convert a chips-per-sample rate to the fixed-point `(step_num, step_den)` pair used by the
-# DDA: `step_den = 2^_B`, `step_num = round(cps · 2^_B)` (one multiply + round, no
+# DDA: `step_den = 2^_B`, `step_num = ceil(cps · 2^_B)` (one multiply + ceil, no
 # `rationalize`). Requires `0 < cps ≤ 1` (oversampling).
+#
+# Rounding up, not to nearest: a step below the exact rate leaves a sample that falls exactly
+# on a chip boundary just short of it, so the transition lands one sample late (#74). The price
+# is a drift bound of one grid step per sample instead of half a step.
 @inline function _fixed_point_step(cps::Real)
     sd = _STEP_DEN
-    sn = round(Int, cps * sd)
+    sn = ceil(Int, cps * sd)
     (sn, sd)
 end
 

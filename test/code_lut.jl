@@ -24,7 +24,7 @@ function _ref_rem0(chips, step_num, rem0, phase, n)
     [chips[mod(((step_num * Int64(i - 1) + Int64(rem0)) >> CL._B) + phase, L) + 1] for i in 1:n]
 end
 # step_num that the public `cps::Real` API derives for a given rate.
-_step_num(cps) = round(Int, cps * _SD)
+_step_num(cps) = ceil(Int, cps * _SD)
 
 _width(be) = be isa CL.AVX512 ? 64 : be isa CL.AVX2 ? 32 : be isa CL.Neon ? 16 : 1
 

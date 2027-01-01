@@ -57,18 +57,20 @@ sampled_code = gen_code(4000, gpsl1ca, prn, sampling_freq, get_chip_rate(gpsl1ca
 
 ### Long Constant-Rate Fills (Rate Quantization)
 
-The resampler's fixed-point DDA quantizes the chips-per-sample rate to a `2^-30` sub-chip
-grid, so within a single constant-rate fill the code phase drifts from the exact requested
-rate by at most `N · 2^-31` sub-chips over `N` samples.
+The resampler's fixed-point DDA rounds the chips-per-sample rate up to a `2^-30` sub-chip
+grid. Rounding up makes a sample that falls exactly on a sub-chip boundary take the new
+sub-chip, and within a single constant-rate fill the code phase runs ahead of the exact
+requested rate by less than `N · 2^-30` sub-chips over `N` samples. The error is one-sided: the
+code phase never lags, so the lead does not average out over different rates.
 
-**Closed-loop tracking is unaffected**: integrations are short (the bound is ≈ 1e-4 chips
+**Closed-loop tracking is unaffected**: integrations are short (the bound is ≈ 2e-4 sub-chips
 for a 200k-sample epoch), and the phase is re-anchored to the exact float `start_phase` on
 every `gen_code!` call and every `GNSSSignals.code_engine` rebuild (e.g. each Doppler update).
 
 For **open-loop, second-scale constant-rate fills** (simulation, snapshot processing) the
-drift reaches ~0.01–0.02 chips per second at 50 MHz, because the continuing engine never
+drift reaches up to ~0.05 sub-chips per second at 50 MHz, because the continuing engine never
 re-anchors to the requested float rate. Split such fills into segments of at most ~1e7
-samples (bound ≈ 0.005 sub-chips per segment) and re-anchor each segment with an
+samples (bound ≈ 0.01 sub-chips per segment) and re-anchor each segment with an
 exactly-computed `start_phase`:
 
 ```julia

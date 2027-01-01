@@ -29,4 +29,11 @@
     @test sum(get_code_spectrum.(gpsl1ca, -1e12:1e4:1e12)) * 1e4 ≈ 1 rtol = 1e-5
 
     @test get_chip_rate_to_center_frequency_ratio(gpsl1ca) ≈ 1 / 1540
+
+    # Every sample on a chip boundary must take the new chip (#74), also without a subcarrier.
+    # At 3 samples per chip the step 1/3 rounds down to nearest, which would miss that.
+    @testset "3 samples per chip, starting $p samples in" for p = 0:2
+        sampled = gen_code(3 * 1023 - p, gpsl1ca, 1, 3 * 1023e3Hz, 1023e3Hz, p / 3)
+        @test sampled == [l1_sat1_code[fld(k + p, 3)+1] for k = 0:length(sampled)-1]
+    end
 end

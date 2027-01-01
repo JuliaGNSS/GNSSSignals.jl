@@ -70,6 +70,11 @@ end
 #
 # `floor` (not round) keeps the fractional part in [0,1) for negative phases too; the rounding
 # edge (rem0 == step_den) carries into θ_int. Sub-sample phase has 2^-30-sub-chip precision.
+#
+# Unlike the step (`_fixed_point_step`), rem0 need not round up to keep a sample on a sub-chip
+# boundary from being late: there the exact phase is a whole number of grid steps, so the
+# fixed-point phase is off by a whole number too. Rounding rem0 to nearest puts it at most half
+# a step low and the step only adds to it, so that whole number is never negative.
 @inline function _subchip_phase_split(start_phase, start_index_shift, code_freq, sampling_freq, P, step_den::Int)
     θ = (start_phase + start_index_shift * code_freq / sampling_freq) * P
     θ_int = floor(Int, θ)
@@ -339,12 +344,14 @@ start_index_shift = 0` gives phase `0` exactly; negative `start_index_shift` is 
 correctly. Any non-baked secondary (e.g. GPS L5I's NH10) is applied per primary period.
 
 # Rate quantization
-The chips-per-sample rate itself is quantized to the DDA's fixed `2^-30` sub-chip grid, so
-within a fill the phase drifts from the exact requested rate by at most `N · 2^-31`
-sub-chips over `N` samples. This is negligible for closed-loop tracking (≈ 1e-4 chips over
-a 200k-sample epoch, and every call re-anchors to the exact float `start_phase`), but a
-second-scale constant-rate fill (simulation / open-loop snapshot) accrues ~0.01–0.02 chips
-per second at 50 MHz. Split constant-rate fills longer than ~1e7 samples into segments and
+The chips-per-sample rate itself is rounded up to the DDA's fixed `2^-30` sub-chip grid, so
+a sample exactly on a sub-chip boundary takes the new sub-chip, and within a fill the phase
+runs ahead of the exact requested rate by less than `N · 2^-30` sub-chips over `N` samples.
+The error is one-sided: the phase never lags, so the lead does not average out over rates.
+This is negligible for closed-loop tracking (≈ 2e-4 sub-chips over a 200k-sample epoch, and
+every call re-anchors to the exact float `start_phase`), but a second-scale constant-rate
+fill (simulation / open-loop snapshot) accrues up to ~0.05 sub-chips per second at 50 MHz.
+Split constant-rate fills longer than ~1e7 samples into segments and
 re-anchor each segment via `start_phase`; see the usage docs for an example.
 
 # Requirements
@@ -455,8 +462,8 @@ simpler.
 
 Same oversampling requirement and fractional sub-chip phase support as the one-shot
 [`gen_code!`](@ref), including its rate quantization: the engine locks the rate to the DDA's
-`2^-30` sub-chip grid and never re-anchors to the requested float rate, so the phase drifts by
-at most `N · 2^-31` sub-chips over the `N` samples since the `start_phase` anchor. Closed-loop
+`2^-30` sub-chip grid and never re-anchors to the requested float rate, so the phase runs ahead by
+less than `N · 2^-30` sub-chips over the `N` samples since the `start_phase` anchor. Closed-loop
 tracking is unaffected (the engine is rebuilt on every Doppler update); for open-loop
 constant-rate streaming, rebuild it with a fresh `start_phase` about every 1e7 samples.
 `backend` defaults to the host's best SIMD backend; pass a weaker one (e.g.
@@ -512,7 +519,7 @@ calls threading the returned state concatenate to one big generation. Any non-ba
 absolute sample offset.
 
 Because the engine's rate is fixed on the DDA's `2^-30` sub-chip grid, the phase drift bound
-of `N · 2^-31` sub-chips (see [`code_engine`](@ref)) applies to the *total* `N` samples
+of `N · 2^-30` sub-chips (see [`code_engine`](@ref)) applies to the *total* `N` samples
 generated since the engine's phase anchor, not per call.
 """
 function gen_code!(sampled_code::AbstractVector{Int8}, eng::CodeFillEngine, st::CodeFillState)
@@ -560,7 +567,7 @@ interleaved fused loop. Pair with `K` states `code_state(eng, k)` (`k = 0..K-1`,
 apart) and drive each with [`code_lookup`](@ref) / [`code_advance`](@ref); nothing is
 materialised or heap-allocated. The code-side counterpart to SinCosLUT's `carrier_engine`. Same
 oversampling requirement, fractional sub-chip phase support, and `2^-30` rate quantization
-(drift ≤ `N · 2^-31` sub-chips over `N` samples) as [`gen_code!`](@ref). A non-baked secondary
+(drift < `N · 2^-30` sub-chips over `N` samples) as [`gen_code!`](@ref). A non-baked secondary
 (e.g. GPS L5I's NH10) or `sampling_freq < code_freq·subchip_factor` raises an error
 (use [`gen_code!`](@ref) / [`code_engine`](@ref) without `Val(K)` instead).
 """
