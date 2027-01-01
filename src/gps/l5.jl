@@ -73,9 +73,8 @@ function read_gpsl5_codes(initial_xb_code_states)
     n = L5_REGISTER_LENGTH
     all_ones = (1 << n) - 1
     codes = Matrix{Int8}(undef, L5_CODE_LENGTH, length(initial_xb_code_states))
-    for (prn, stages) in enumerate(initial_xb_code_states)
-        xb_init = foldl((register, bit) -> (register << 1) | bit, stages; init = 0)
-        gen_gold_code!(view(codes, :, prn), n, L5_XA_TAPS, L5_XB_TAPS, all_ones, xb_init;
+    for (prn, xb_init) in enumerate(initial_xb_code_states)
+        gen_gold_code!(view(codes, :, prn), n, L5_XA_TAPS, L5_XB_TAPS, all_ones, Int(xb_init);
             reset1_at = L5_XA_RESET_AT)
     end
     codes
