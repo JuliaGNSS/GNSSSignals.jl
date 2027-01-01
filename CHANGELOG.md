@@ -1,5 +1,17 @@
 # Changelog
 
+## [5.0.2](https://github.com/JuliaGNSS/GNSSSignals.jl/compare/v5.0.1...v5.0.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **gps:** generate the L1 C/A codes, correcting PRN 33 ([ce9b9b3](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/ce9b9b32dbfa99155874ff8a2ee72fa4f779fcce))
+
+
+### Performance Improvements
+
+* **beidou:** generate the BeiDou Gold codes with gen_gold_code! ([e0f229c](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/e0f229cd55222b61f4144743d2963470aec5ffb9))
+
 ## [5.0.1](https://github.com/JuliaGNSS/GNSSSignals.jl/compare/v5.0.0...v5.0.1) (2027-01-01)
 
 
