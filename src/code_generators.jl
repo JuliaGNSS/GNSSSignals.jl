@@ -1,4 +1,5 @@
-# Shift-register generator shared by the primary codes of several signals.
+# Code generators shared by several signals: Gold codes from two shift registers, and the
+# Legendre sequence of the Weil codes.
 #
 # The ICDs number the stages of a register 1..n from left to right. On each clock the
 # register shifts toward the higher-numbered stages, and the feedback, the modulo-2 sum of
@@ -47,4 +48,23 @@ through the full code.
         register2 = _lfsr_step(register2, taps2, n)
     end
     code
+end
+
+"""
+$(SIGNATURES)
+
+The Legendre sequence of prime length `p`, as a `BitVector` `L` whose element `L[t+1]` is
+chip `t`: 1 if `t` is a quadratic residue, `t ≡ x² (mod p)` for some integer `x`, else 0.
+Chip 0 is 0.
+
+The Weil codes of GPS L1C (IS-GPS-800J §3.2.2.1.1) and of BeiDou B1C and B2a
+(BDS-SIS-ICD-B1C-1.0 Eq. 5-2) are built from it.
+"""
+function _legendre_sequence(p)
+    sequence = falses(p)
+    # x and p - x have the same square, so half of them give every residue.
+    for x = 1:(p - 1) ÷ 2
+        sequence[mod(x * x, p) + 1] = true
+    end
+    sequence
 end

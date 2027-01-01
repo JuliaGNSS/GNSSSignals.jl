@@ -96,7 +96,7 @@ read_beidou_b2a_q_codes() =
 
 # Build the 100 × 63 B2a pilot secondary matrix (truncated length-1021 Weil codes).
 function _build_beidou_b2a_secondary()
-    L = _beidou_legendre(B2A_SECONDARY_WEIL_LENGTH)
+    L = _legendre_sequence(B2A_SECONDARY_WEIL_LENGTH)
     codes = Matrix{Int8}(undef, B2A_SECONDARY_LENGTH, B2A_NUM_PRNS)
     for prn = 1:B2A_NUM_PRNS
         w, p = B2A_PILOT_SECONDARY_WP[prn]

@@ -8,36 +8,11 @@
 """
 $(SIGNATURES)
 
-Generate the length-10223 Legendre sequence used by the L1C Weil-code
-construction.
-
-Per IS-GPS-800J §3.2.2.1.1:
-- `L(0) = 0`
-- `L(t) = 1` if `t` is a quadratic residue mod 10223 (i.e. there exists
-  an integer `x` such that `t ≡ x² (mod 10223)`), else 0.
-
-Returns an `AbstractVector{Bool}` of length 10223.
-"""
-function _l1c_legendre_sequence()
-    p = L1C_WEIL_LENGTH
-    ls = falses(p)
-    # Quadratic residues mod p: x² for x = 1..(p-1)/2. (x and -x have the
-    # same square mod p, so we only need the first half.)
-    for x = 1:((p - 1) ÷ 2)
-        ls[mod(x * x, p) + 1] = true
-    end
-    # L(0) = 0 is already the default (false).
-    return ls
-end
-
-"""
-$(SIGNATURES)
-
 Build the per-PRN Weil-code XOR'd with the 7-chip expansion sequence,
 returning a length-10230 `Vector{Int8}` of ±1 chips for one PRN.
 
 Used by both `GPSL1C_D` and `GPSL1C_P`, which differ only in the Weil index `w` and
-insertion index `p`. `legendre` is the sequence from [`_l1c_legendre_sequence`](@ref),
+insertion index `p`. `legendre` is the sequence from [`_legendre_sequence`](@ref),
 passed in to share its cost across all 63 PRNs.
 """
 function _l1c_primary_code(legendre::AbstractVector{Bool}, weil_index::Integer, insertion_index::Integer)
@@ -79,7 +54,7 @@ function _l1c_build_primary_codes(weil_indices::AbstractVector{<:Integer},
                                   insertion_indices::AbstractVector{<:Integer})
     @assert length(weil_indices) == L1C_NUM_PRNS
     @assert length(insertion_indices) == L1C_NUM_PRNS
-    legendre = _l1c_legendre_sequence()
+    legendre = _legendre_sequence(L1C_WEIL_LENGTH)
     codes = Matrix{Int8}(undef, L1C_PRIMARY_LENGTH, L1C_NUM_PRNS)
     for prn = 1:L1C_NUM_PRNS
         codes[:, prn] = _l1c_primary_code(legendre, weil_indices[prn],

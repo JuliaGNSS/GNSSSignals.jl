@@ -9,24 +9,6 @@
 """
 $(SIGNATURES)
 
-Build the length-`N` Legendre sequence used by the BeiDou Weil codes, as a `BitVector`
-indexed `L[k+1]` for `k = 0 … N-1`.
-
-Per the BDS ICDs (e.g. BDS-SIS-ICD-B1C-1.0 Eq. 5-2): `L(0) = 0`, and for `k > 0`,
-`L(k) = 1` if some integer `x` has `k ≡ x² (mod N)`, else `0`.
-"""
-function _beidou_legendre(N::Integer)
-    L = falses(N)
-    @inbounds for x = 1:(N-1)
-        L[mod(x * x, N)+1] = true
-    end
-    L[1] = false        # L(0) = 0
-    L
-end
-
-"""
-$(SIGNATURES)
-
 Generate a truncated BeiDou Weil code of length `N0` as an `Int8` vector of ±1
 chips, from a length-`N` Legendre sequence.
 
@@ -36,7 +18,7 @@ is the phase difference and `p` the (1-based) truncation point. Chips are
 mapped 0 → -1, 1 → +1.
 """
 function _beidou_weil_code(N::Integer, N0::Integer, w::Integer, p::Integer,
-                           L::BitVector = _beidou_legendre(N))
+                           L::BitVector = _legendre_sequence(N))
     code = Vector{Int8}(undef, N0)
     @inbounds for n = 0:(N0-1)
         k = mod(n + p - 1, N)
