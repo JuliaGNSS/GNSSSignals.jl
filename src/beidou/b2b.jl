@@ -45,8 +45,8 @@ function read_beidou_b2b_codes()
     all_ones = (1 << n) - 1
     # Undefined PRNs (not in the ICD) stay all-zero — an obviously-invalid code.
     codes = zeros(Int8, B2B_CODE_LENGTH, B2B_NUM_PRNS)
-    for (prn, init_str) in B2B_REG2_INIT
-        g2_init = parse(Int, init_str; base = 2)
+    for (prn, init) in B2B_REG2_INIT
+        g2_init = Int(init)
         gen_gold_code!(view(codes, :, prn), n, g1_taps, g2_taps, all_ones, g2_init;
             reset1_at = B2B_RESET1_AT)
     end

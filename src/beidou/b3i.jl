@@ -48,7 +48,7 @@ function read_beidou_b3i_codes()
     all_ones = (1 << n) - 1     # G1 start
     codes = Matrix{Int8}(undef, B3I_CODE_LENGTH, B3I_NUM_PRNS)
     for prn = 1:B3I_NUM_PRNS
-        g2_init = parse(Int, B3I_G2_INITIAL_PHASES[prn]; base = 2)
+        g2_init = Int(B3I_G2_INITIAL_PHASES[prn])
         gen_gold_code!(view(codes, :, prn), n, g1_taps, g2_taps, all_ones, g2_init;
             reset1_at = B3I_RESET1_AT)
     end

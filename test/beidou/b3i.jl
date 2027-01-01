@@ -33,7 +33,7 @@ end
         end
         want = Int8[c == '1' ? 1 : 0 for c in init]
         @test state == want
-        @test GNSSSignals.B3I_G2_INITIAL_PHASES[prn] == init
+        @test GNSSSignals.B3I_G2_INITIAL_PHASES[prn] == parse(Int, init; base = 2)
     end
 end
 

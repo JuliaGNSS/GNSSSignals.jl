@@ -82,7 +82,7 @@ function _read_beidou_b2a_codes(g1_fb, g2_fb, reg2_init)
     all_ones = (1 << n) - 1
     codes = Matrix{Int8}(undef, B2A_CODE_LENGTH, B2A_NUM_PRNS)
     for prn = 1:B2A_NUM_PRNS
-        g2_init = parse(Int, reg2_init[prn]; base = 2)
+        g2_init = Int(reg2_init[prn])
         gen_gold_code!(view(codes, :, prn), n, g1_taps, g2_taps, all_ones, g2_init;
             reset1_at = B2A_RESET1_AT)
     end
