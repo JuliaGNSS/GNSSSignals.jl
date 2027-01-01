@@ -36,13 +36,32 @@ get_modulation(::Type{<:GPSL1CA}) = BPSK()
 
 @inline get_signal_name(::Type{<:GPSL1CA}) = "GPS L1 C/A"
 
+# G1 = X¹⁰ + X³ + 1 ; G2 = X¹⁰ + X⁹ + X⁸ + X⁶ + X³ + X² + 1 (IS-GPS-200N §3.3.2.3)
+const L1CA_G1_FEEDBACK = (3, 10)
+const L1CA_G2_FEEDBACK = (2, 3, 6, 8, 9, 10)
+const L1CA_REGISTER_LENGTH = 10
+const L1CA_CODE_LENGTH = 1023
+
+# The two G2 stages whose modulo-2 sum delays G2 by the code phase of PRN 1-37
+# (IS-GPS-200N Table 3-Ia, "Code Phase Selection C/A(G2i)"). PRNs 34 and 37 share a code.
+const L1CA_G2_PHASE_SELECT = (
+    (2, 6), (3, 7), (4, 8), (5, 9), (1, 9), (2, 10), (1, 8), (2, 9), (3, 10), (2, 3),
+    (3, 4), (5, 6), (6, 7), (7, 8), (8, 9), (9, 10), (1, 4), (2, 5), (3, 6), (4, 7),
+    (5, 8), (6, 9), (1, 3), (4, 6), (5, 7), (6, 8), (7, 9), (8, 10), (1, 6), (2, 7),
+    (3, 8), (4, 9), (5, 10), (4, 10), (1, 7), (2, 8), (4, 10),
+)
+
 function read_gpsl1ca_codes()
-    read_in_codes(
-        Int8,
-        joinpath(dirname(pathof(GNSSSignals)), "..", "data", "codes_gps_l1ca.bin"),
-        37,
-        1023,
-    )
+    n = L1CA_REGISTER_LENGTH
+    g1_taps = _lfsr_mask(L1CA_G1_FEEDBACK, n)
+    g2_taps = _lfsr_mask(L1CA_G2_FEEDBACK, n)
+    all_ones = (1 << n) - 1     # G1 and G2 start
+    codes = Matrix{Int8}(undef, L1CA_CODE_LENGTH, length(L1CA_G2_PHASE_SELECT))
+    for (prn, stages) in enumerate(L1CA_G2_PHASE_SELECT)
+        gen_gold_code!(view(codes, :, prn), n, g1_taps, g2_taps, all_ones, all_ones;
+            out2 = _lfsr_mask(stages, n))
+    end
+    codes
 end
 
 function GPSL1CA()
