@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.0.1](https://github.com/JuliaGNSS/GNSSSignals.jl/compare/v5.0.0...v5.0.1) (2027-01-01)
+
+
+### Performance Improvements
+
+* **gps:** fill L5 primary code matrices in place ([4e2aeb1](https://github.com/JuliaGNSS/GNSSSignals.jl/commit/4e2aeb1b57329096c07a5664ce59779c2ac77f83)), closes [#78](https://github.com/JuliaGNSS/GNSSSignals.jl/issues/78)
+
 # [5.0.0](https://github.com/JuliaGNSS/GNSSSignals.jl/compare/v4.1.3...v5.0.0) (2026-11-29)
 
 
